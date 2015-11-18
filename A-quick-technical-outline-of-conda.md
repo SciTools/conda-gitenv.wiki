@@ -1,5 +1,5 @@
 Concepts
---------
+=======
 
  * Miniconda
  * Environments
@@ -9,7 +9,7 @@ Concepts
  * conda build
 
 Miniconda
----------
+=========
 We start by installing conda. Conda is a package manager, but in order to use the package manager, we need to install it! Miniconda is the simplest route: http://conda.pydata.org/miniconda.html. For Linux and OSX, miniconda is a self-extracting tarball which contains a version of conda that can be used to bootstrap its own installation.
 
 Once conda is installed, we can find out some information about this conda:
@@ -143,7 +143,7 @@ Python 3.5.0
 ```
 
 Channels
----------
+========
 By default, conda looks to ``https://repo.continuum.io/pkgs/`` for its source of available distributions. This is easy to [configure](http://conda.pydata.org/docs/config.html), and if necessary can be set on a per command basis. For example, to install biggus from the scitools channel:
 
 ```
@@ -170,7 +170,7 @@ The following NEW packages will be INSTALLED:
 Notice how numpy and biggus were downloaded, but openblas and libgfortran were not. This is because those packages were already downloaded when we installed numpy into our root environment. Those distributions already downloaded are stored in the package cache (in our case /var/tmp/miniconda/pkgs).
 
 Distributions
---------------
+=============
 The distributions we have already downloaded are stored in our package cache. If we take a closer look at the package cache, we will see there is more going on than just a download cache:
 
 ```
@@ -229,7 +229,7 @@ $ ls -i /var/tmp/miniconda/lib/libgfortran.so.1.0.0
 For this reason, conda environments (on the same disk partition) are typically lightweight.
 
 Relocatability
-=============
+---------------
 In order to deploy executables to prefixes which weren't the original compile target, conda has to understand the binary executable format and update the necessary (r)paths to allow shared object resolution. For example, a typical numpy build contains an RPATH which points to its install location:
 
 ```
@@ -269,11 +269,11 @@ $ head -n 1 /var/tmp/miniconda/envs/py3k/bin/idle3.5
 Similar replacement may occur on binary files where necessary (e.g. a binary hard-codes its own path to access its non-compiled resources).
 
 conda build
-------------
+===========
 Whilst it is perfectly feasible to produce a conda distribution (i.e. the .tar.bz2) by hand, ``conda build`` has been designed to make it easy to build reproducible build "recipes".
 
 Recipes
-=======
+---------
 A conda recipe for a single package consists of a [``meta.yaml``](http://conda.pydata.org/docs/building/meta-yaml.html) file and a script which defines the build steps for the package. There is no requirement on the type of build process used - provided the installation can be scripted, it can be defined as a conda recipe. A typical recipe may look something like:
 
 ```
@@ -387,3 +387,9 @@ TEST END: biggus-0.12.0-py27_0
 In order to fulfil the build, conda-build has cloned the source we defined, put it into a convenient location, created a clean environment with the build-time dependencies and then executed our ``build.sh`` script. This will result in biggus being installed into the clean environment, at which point, conda inspects the new files and creates our resulting ``.tar.bz2`` distribution. In order to ensure that the distribution is as expected, conda then installs the distribution into another clean environment along with its runtime dependencies, and runs a set of tests as defined in the recipe (in our case, it was simply a test to ensure that we can import biggus).
 
 It is worth noting that the inspection phase above includes inspection of the new files for any hard-coded install prefix definitions (both binary and text) - for this reason, it is very easy to define a simple conda recipe which produces a fully relocatable distribution.
+
+Sources of conda recipes
+-------------------------
+Whilst conda.anaconda.org provides an excellent service for sharing *built* binary distributions, many institutions will want to build their own distributions. For this reason there are a number of public repositories providing conda recipes which can be inspected and used as the basis for bespoke builds.
+
+The original repository at https://github.com/conda/conda-recipes provides a huge number of recipes, however a number of those have become stale, and the quality of the recipes is not consistent. For this reason, [conda-recipes-scitools](https://github.com/SciTools/conda-recipes-scitools) was the first repository of its kind to automate the test, build and upload of distributions from the recipes defined within its repository.
