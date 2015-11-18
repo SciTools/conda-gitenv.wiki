@@ -18,7 +18,7 @@ We start by installing conda. Conda is a package manager, but in order to use th
 
 Once conda is installed, we can find out some information about this conda:
 
-``
+```
 conda info                  
 Current conda install:
 
@@ -37,7 +37,7 @@ Current conda install:
                         https://repo.continuum.io/pkgs/pro/noarch/
           config file : None
     is foreign system : False
-``
+```
 
 And we can list all of the packages that are already installed 
 
