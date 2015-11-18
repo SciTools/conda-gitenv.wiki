@@ -5,9 +5,9 @@ Concepts
 ========
 
  * Miniconda
- * Environment
- * Channel
- * Distribution
+ * Environments
+ * Channels
+ * Distributions
    * Relocatability
  * Package
  * Package cache
@@ -233,7 +233,7 @@ $ ls -i /var/tmp/miniconda/lib/libgfortran.so.1.0.0
 For this reason, conda environments (on the same disk partition) are typically lightweight.
 
 Relocatability
-###############
+=============
 In order to deploy executables to prefixes which weren't the original compile target, conda has to understand the binary executable format and update the necessary (r)paths to allow shared object resolution. For example, a typical numpy build contains an RPATH which points to its install location:
 
 ```
@@ -249,3 +249,27 @@ objdump -x /var/tmp/miniconda/pkgs/numpy-1.10.1-py35_0/lib/python3.5/site-packag
 ```
 
 This relative RPATH means that not only can we deploy the so (along with the pre-requisite dependencies) to any prefix, but we can also use *exactly* the same file for efficiency.
+
+Of course, not everything can be relocated nicely. Binary and text files alike regularly hard-code their install prefix into the deployed package. For example, "idle" is a Python based editor which comes as part of the standard python distribution - it is installed as a script in the "bin" directory, and its shebang points to the absolute Python path which would have come from the "configure --prefix" step when compiling Python:
+
+```
+head -n 1 /usr/local/bin/idle
+#!/usr/local/bin/python2.7
+```
+
+Again, if conda were just to deploy these hard-coded prefix files naively when installing to an environment, the Python found (if found at all) will not be the python that is installed into the environment.
+
+There is no reconciliation here, shebang does not have an equivalent ``$ORIGIN`` style relative path form, so conda is forced to define these shebangs in absolute form. In these situations there is no efficient sharing of the inode, though in most cases this isn't a big deal - it is typical for these kinds of scripts to be light-weight wrappers on other functionality (e.g. the IDLE script is ~5 lines). If we inspect the package cache for the python package, we will see that the conda metadata is sufficient to tell us that conda would do prefix replacement on some files:
+
+```
+$ cat /var/tmp/miniconda/pkgs/python-3.5.0-1/info/has_prefix | grep idle
+bin/idle3.5
+$ head -n 1 /var/tmp/miniconda/pkgs/python-3.5.0-1/bin/idle3.5
+#!/opt/anaconda1anaconda2anaconda3/bin/python
+$ head -n 1 /var/tmp/miniconda/envs/py3k/bin/idle3.5          
+#!/var/tmp/miniconda/envs/py3k/bin/python3
+```
+
+Similar replacement may occur on binary files where necessary (e.g. a binary hard-codes its own path to access its non-compiled resources).
+
+
