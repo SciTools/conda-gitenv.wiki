@@ -1,5 +1,5 @@
-A quick outline of conda
--------------------------
+A quick technical outline of conda
+------------------------------------
 
 Concepts
 ========
@@ -146,3 +146,106 @@ $ python --version
 Python 3.5.0
 ```
 
+Channels
+========
+By default, conda looks to ``https://repo.continuum.io/pkgs/`` for its source of available distributions. This is easy to [configure](http://conda.pydata.org/docs/config.html), and if necessary can be set on a per command basis. For example, to install biggus from the scitools channel:
+
+```
+$ conda install biggus -c scitools -n py3k 
+Package plan for installation in environment /var/tmp/miniconda/envs/py3k:
+
+The following packages will be downloaded:
+
+    package                    |            build
+    ---------------------------|-----------------
+    numpy-1.10.1               |           py35_0         5.8 MB
+    biggus-0.11.0              |         nppy35_0          89 KB
+    ------------------------------------------------------------
+                                           Total:         5.9 MB
+
+The following NEW packages will be INSTALLED:
+
+    biggus:      0.11.0-nppy35_0
+    libgfortran: 1.0-0          
+    numpy:       1.10.1-py35_0  
+    openblas:    0.2.14-3      
+```
+
+Notice how numpy and biggus were downloaded, but openblas and libgfortran were not. This is because those packages were already downloaded when we installed numpy into our root environment. Those distributions already downloaded are stored in the package cache (in our case /var/tmp/miniconda/pkgs).
+
+Distributions
+============
+The distributions we have already downloaded are stored in our package cache. If we take a closer look at the package cache, we will see there is more going on than just a download cache:
+
+```
+$ ls /var/tmp/miniconda/pkgs/libgfortran-1.0-0.tar.bz2
+$ ls /var/tmp/miniconda/pkgs/libgfortran-1.0-0        
+info  lib
+$ ls -ltr /var/tmp/miniconda/pkgs/libgfortran-1.0-0/*
+lib:
+-rwxrwxr-x 3 pelson 619320 Aug 20 18:52 libgfortran.so.1.0.0
+lrwxrwxrwx 1 pelson     20 Nov 18 09:29 libgfortran.so.1 -> libgfortran.so.1.0.0
+
+info:
+-rw-rw-r-- 1 pelson   0 Aug 20 18:52 requires
+-rw-rw-r-- 1 pelson 113 Aug 20 18:52 meta
+-rw-rw-r-- 1 pelson 216 Aug 20 18:52 index.json
+-rw-rw-r-- 1 pelson  46 Aug 20 18:52 files
+```
+
+Notice that the distributions are coming to us as "tar.bz2" archives and in order to make use of these distributions, conda has expanded the archive in the package cache. This distribution directory is a mirror of how the package would be installed into the target "prefix" (e.g. /usr/local/ or /var/tmp/miniconda/envs/py3k), along with additional metadata for conda to understand what package being installed consists of.
+
+The libgfortran package is relatively simple, it contains just 2 files (one of which a symlink) and has no dependencies, as we can see by inspecting the "depends" section of info/index.json ourselves:
+
+```
+$ cat libgfortran-1.0-0/info/index.json
+{
+  "arch": "x86_64", 
+  "build": "0", 
+  "build_number": 0, 
+  "depends": [], 
+  "license": "GPL3", 
+  "name": "libgfortran", 
+  "platform": "linux", 
+  "subdir": "linux-64", 
+  "version": "1.0"
+}
+```
+
+One subtlety you may have noticed when we listed the libgfortran/lib directory was libfortran's link-count. Let's take another look:
+
+```
+$ ls -ltr /var/tmp/miniconda/pkgs/libgfortran-1.0-0/lib/libgfortran.so.1.0.0 
+-rwxrwxr-x 3 pelson 619320 Aug 20 18:52 /var/tmp/miniconda/pkgs/libgfortran-1.0-0/lib/libgfortran.so.1.0.0
+```
+
+Whilst we haven't explicitly installed it, libgfortran turned up in both of our environments (the root and our py3k), and we will see that conda has been able to reuse the inode from the package cache's ".so" for the deployed environments:
+
+```
+$ ls -i /var/tmp/miniconda/pkgs/libgfortran-1.0-0/lib/libgfortran.so.1.0.0 
+397362  ...
+$ ls -i /var/tmp/miniconda/envs/py3k/lib/libgfortran.so.1.0.0
+397362  ...
+$ ls -i /var/tmp/miniconda/lib/libgfortran.so.1.0.0
+397362  ...
+```
+
+For this reason, conda environments (on the same disk partition) are typically lightweight.
+
+Relocatability
+###############
+In order to deploy executables to prefixes which weren't the original compile target, conda has to understand the binary executable format and update the necessary (r)paths to allow shared object resolution. For example, a typical numpy build contains an RPATH which points to its install location:
+
+```
+$ objdump -x /usr/local/lib/python2.7/site-packages/numpy/core/multiarray.cpython-35m-x86_64-linux-gnu.so | grep RPATH 
+  RPATH                /usr/local/lib
+```
+
+Of course, this just wont work if we wanted to deploy the contents of ``/usr/local/`` anywhere else. Therefore, conda provides tools to generalise this RPATH definition using the standard $ORIGIN (relative) form:
+
+```
+objdump -x /var/tmp/miniconda/pkgs/numpy-1.10.1-py35_0/lib/python3.5/site-packages/numpy/core/multiarray.cpython-35m-x86_64-linux-gnu.so | grep RPATH
+  RPATH                $ORIGIN/../../../..
+```
+
+This relative RPATH means that not only can we deploy the so (along with the pre-requisite dependencies) to any prefix, but we can also use *exactly* the same file for efficiency.
